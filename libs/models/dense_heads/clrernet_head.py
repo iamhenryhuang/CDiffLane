@@ -537,8 +537,6 @@ class CLRerHead(nn.Module):
         
         scores = softmax(pred_dict[i]["cls_logits"][0])[:, 1]
         threshold = self.test_cfg.conf_threshold
-        threshold = 0.44
-      
         keep_inds = scores >= threshold
         
         scores = scores[keep_inds]

@@ -3,7 +3,7 @@ from mmdet.apis import init_detector
 
 
 def test_clerernet_forward():
-    config_path = "configs/clrernet/culane/clrernet_culane_dla34.py"
+    config_path = "configs/CDiffLane/culane/CDiffLane_culane_dla34.py"
     model = init_detector(config_path)
     x = torch.ones((1, 3, 320, 800)).float().cuda()
     img_meta = dict()

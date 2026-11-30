@@ -424,7 +424,27 @@ class DLA(nn.Module):
             )
             timm_model = timm.create_model(f'hf-hub:{hf_model_name}', pretrained=True)
             model_weights = timm_model.state_dict()
-        self.load_state_dict(model_weights, strict=False)
+        # strict=False so the classifier (fc.*) that this backbone lacks is skipped,
+        # but any backbone parameter left unloaded would silently stay random.
+        result = self.load_state_dict(model_weights, strict=False)
+        if result.missing_keys:
+            raise RuntimeError(
+                f'Pretrained DLA weights ({name}) do not cover '
+                f'{len(result.missing_keys)} backbone parameters, e.g. '
+                f'{result.missing_keys[:10]}'
+            )
+        unexpected = [k for k in result.unexpected_keys if not k.startswith('fc.')]
+        if unexpected:
+            logger.warning(
+                'Ignored %d unexpected keys in pretrained DLA weights: %s',
+                len(unexpected),
+                unexpected[:10],
+            )
+        logger.info(
+            'Loaded pretrained DLA weights (%s): all %d backbone tensors matched.',
+            name,
+            len(self.state_dict()),
+        )
 
 
 def dla34(pretrained=True, levels=None, in_channels=None, **kwargs):  # DLA-34
@@ -453,9 +473,12 @@ class DLANet(nn.Module):
         )
         theta1 = torch.tensor([[[1.0, 0.0, 0.0],
                                 [0.0, 1.0, 0.0]]], dtype=torch.float).repeat(10, 1, 1)
+        # Per-timestep zoom-out factor 1.0 -> 1.8 (resolution degradation). The released
+        # cd_lane.pth has exactly these values; 0 / 9 * i made every step the identity.
+        max_extra_scale = 0.8
         for i in range(10):
-            theta1[i][0][0] += 0 / 9 * i
-            theta1[i][1][1] += 0 / 9 * i
+            theta1[i][0][0] += max_extra_scale / 9 * i
+            theta1[i][1][1] += max_extra_scale / 9 * i
 
         self.theta1 = nn.Parameter(theta1)
         register_buffer = lambda name, val: self.register_buffer(name, val.to(torch.float32))

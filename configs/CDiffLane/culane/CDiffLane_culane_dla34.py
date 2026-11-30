@@ -20,18 +20,21 @@ cfg_name = "CDiffLane_culane_dla34.py"
 
 model = dict(test_cfg=dict(conf_threshold=0.41))
 
+# Hyperparameters below follow the config stored in the released pretrain/cd_lane.pth
+# (15 epochs, batch 16, AdamW lr 6e-4, cosine to 0). That run validated on test.txt
+# every 3 epochs; here validation stays on val.txt.
 total_epochs = 15
-evaluation = dict(interval=16)
+evaluation = dict(interval=3)
 checkpoint_config = dict(interval=total_epochs)
 
-data = dict(samples_per_gpu=24)  # single GPU setting
+data = dict(samples_per_gpu=16)  # single GPU setting
 
 # optimizer
-optimizer = dict(type="AdamW", lr=5e-4)
+optimizer = dict(type="AdamW", lr=6e-4)
 optimizer_config = dict(grad_clip=None)
 
 # learning policy
-lr_config = dict(policy="CosineAnnealing", min_lr=1e-6, by_epoch=False)
+lr_config = dict(policy="CosineAnnealing", min_lr=0.0, by_epoch=False)
 
 log_config = dict(
     hooks=[

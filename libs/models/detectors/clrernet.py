@@ -68,9 +68,10 @@ class CLRerNet(SingleStageDetector):
             x_t = self.backbone(img.detach(), t)
             x_t = self.neck(x_t)
             feat_list.append(x_t)
+        # simple_test returns one result per sampling step; the final step is the prediction.
         output = self.bbox_head.simple_test(feat_list)
         result_dict = {
-            "result": output,
+            "result": output[-1],
             "meta": img_metas[0],
         }
         return [result_dict]  # assuming batch size is 1

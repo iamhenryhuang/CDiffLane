@@ -235,13 +235,6 @@ def main():
         )
         outputs = multi_gpu_test(model, data_loader, args.tmpdir, args.gpu_collect)
 
-    outputs_ = []
-    for i in range(len(outputs)):
-        outputs_.append(outputs[i]["result"])
-        
-    for i in range(len(outputs)):
-        outputs[i]["result"] = outputs_[i][9]
-
     rank, _ = get_dist_info()
     if rank == 0:
         if args.out:

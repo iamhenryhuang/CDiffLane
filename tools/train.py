@@ -29,6 +29,11 @@ def parse_args():
     parser.add_argument("--work-dir", help="the dir to save logs and models")
     parser.add_argument("--resume-from", help="the checkpoint file to resume from")
     parser.add_argument(
+        "--init-from",
+        help="initialize model weights from this checkpoint (weights only, "
+        "fresh optimizer/epoch); default trains from ImageNet-pretrained DLA",
+    )
+    parser.add_argument(
         "--no-validate",
         action="store_true",
         help="whether not to evaluate the checkpoint during training",
@@ -196,8 +201,8 @@ def main():
             mmdet_version=__version__ + get_git_hash()[:7], CLASSES=datasets[0].CLASSES
         )
     
-    checkpoint_path = "pretrain/epoch_3.pth"
-    checkpoint = load_checkpoint(model, checkpoint_path, map_location='cpu')
+    if args.init_from is not None:
+        load_checkpoint(model, args.init_from, map_location="cpu")
     cfg.device = get_device()
 
     # add an attribute for visualization convenience
