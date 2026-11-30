@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# NMS extension build outputs (rebuild with `python setup.py install`)
+libs/models/layers/nms/build/
+libs/models/layers/nms/dist/
+*.so
+*.o
+
+# Data, weights, papers
+dataset/
+pretrain/
+paper/
+*.pth
+*.pkl
+*.npz
+!tests/data/*.npz
+
+# Training / evaluation outputs
+work_dirs/
+tmp/
+*.log
+
+# conda env create leftovers
+condaenv.*.requirements.txt
