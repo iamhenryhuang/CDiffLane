@@ -7,6 +7,15 @@
 conda env create -f CDiffLane.yml
 conda activate CDiffLane
 ```
+The environment ships its own CUDA 11.8 `nvcc` and gcc 11 (system gcc 12 / CUDA 12 cannot build against torch cu118).
+
+### Build the NMS extension
+```Shell
+cd libs/models/layers/nms
+rm -rf build dist src/nms.egg-info   # stale artifacts from other Python/torch builds
+TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;8.9" python setup.py install
+cd -
+```
 ### Data preparation
 
 #### CULane
@@ -20,6 +29,12 @@ For CULane, you should have structure like this:
 dataset/culane/driver_xx_xxframe    # data folders x6
 dataset/culane/laneseg_label_w16    # lane segmentation labels
 dataset/culane/list                 # data lists
+```
+
+Then compute frame differences, which training uses to skip near-duplicate frames
+(writes `dataset/culane/list/train_diffs.npz`):
+```Shell
+python tools/calculate_frame_diff.py dataset/culane
 ```
 
 

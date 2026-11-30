@@ -48,6 +48,11 @@ class CulaneDataset(CustomDataset):
         self.test_mode = test_mode
         self.ori_w, self.ori_h = 1640, 590
         # read image list
+        if diff_file is not None and not Path(diff_file).exists():
+            raise FileNotFoundError(
+                f"Frame difference file '{diff_file}' not found. Generate it with "
+                f"`python tools/calculate_frame_diff.py {data_root}`."
+            )
         self.diffs = np.load(diff_file)["data"] if diff_file is not None else []
         self.diff_thr = diff_thr
         self.img_infos, self.annotations, self.mask_paths = self.parse_datalist(

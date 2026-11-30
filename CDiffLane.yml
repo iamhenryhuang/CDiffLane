@@ -7,8 +7,16 @@ channels:
 dependencies:
   - python=3.9
   - pip
+  # CUDA 11.8 toolchain (matches torch cu118) for building the NMS extension
+  - nvidia/label/cuda-11.8.0::cuda-nvcc
+  - nvidia/label/cuda-11.8.0::cuda-cudart-dev
+  - nvidia/label/cuda-11.8.0::cuda-libraries-dev
+  # CUDA 11.8 does not support gcc > 11
+  - conda-forge::gcc_linux-64=11
+  - conda-forge::gxx_linux-64=11
   - pip:
       - --extra-index-url https://download.pytorch.org/whl/cu118
+      - --find-links https://download.openmmlab.com/mmcv/dist/cu118/torch2.0/index.html
       - absl-py==2.1.0
       - addict==2.4.0
       - albumentations==0.4.6
@@ -89,6 +97,8 @@ dependencies:
       - tensorboard-data-server==0.7.2
       - terminaltables==3.1.10
       - threadpoolctl==3.5.0
+      - timm==0.9.16  # DLA ImageNet weights (dla.py)
+      - huggingface_hub<0.26
       - tifffile==2024.8.30
       - tomli==2.1.0
       - torch==2.0.0+cu118
