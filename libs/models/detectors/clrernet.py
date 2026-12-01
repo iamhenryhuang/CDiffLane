@@ -34,16 +34,21 @@ class CLRerNet(SingleStageDetector):
             dict[str, Tensor]: A dictionary of loss components.
         """
         super(SingleStageDetector, self).forward_train(img, img_metas)
-        # t = torch.randint(0, 0, (len(img_metas),), device=self.bbox_head.device).long()+9
-        t = torch.full((len(img_metas),), 9, device=self.bbox_head.device, dtype = torch.long)
-        x_t = self.backbone(img.detach(), t)
-        x_t = self.neck(x_t)
-        
-        # with torch.no_grad():
-        #     x_100 = self.backbone(img.detach(), torch.full((len(img_metas),), 9, device=self.bbox_head.device, dtype = torch.long))
-        #     x_100 = self.neck(x_100)
-        x_100 = None
-        losses = self.bbox_head.forward_train(x_100, x_t, t*11, img_metas)
+        # Paper Alg. 1. Step indices 0..9 select the image degradation (backbone)
+        # and map to head timesteps 0, 11, ..., 99; index 9 is the most degraded (T).
+        batch_size = len(img_metas)
+        device = self.bbox_head.device
+        last_step = self.bbox_head.num_steps - 1
+        # line 3: t ~ Uniform({1, ..., T})
+        t = torch.randint(0, self.bbox_head.num_steps, (batch_size,), device=device)
+        x_t = self.neck(self.backbone(img.detach(), t))  # line 4: I_t
+        # line 1: I_T, used for the initial estimate A^0 inside the head
+        with torch.no_grad():
+            t_last = torch.full((batch_size,), last_step, device=device, dtype=torch.long)
+            x_T = self.neck(self.backbone(img.detach(), t_last))
+        losses = self.bbox_head.forward_train(
+            x_T, x_t, t * self.bbox_head.step_interval, img_metas
+        )
         return losses
 
     def forward_test(self, img, img_metas, **kwargs):

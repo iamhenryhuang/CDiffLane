@@ -18,7 +18,8 @@ custom_imports = dict(
 
 cfg_name = "CDiffLane_culane_dla34.py"
 
-model = dict(test_cfg=dict(conf_threshold=0.41))
+# 0.44 reproduces paper Table 1 with pretrain/cd_lane.pth (F1@50 81.26, Cross FP 893).
+model = dict(test_cfg=dict(conf_threshold=0.44))
 
 # Hyperparameters below follow the config stored in the released pretrain/cd_lane.pth
 # (15 epochs, batch 16, AdamW lr 6e-4, cosine to 0). That run validated on test.txt
@@ -42,3 +43,8 @@ log_config = dict(
         dict(type="TensorboardLoggerHookEpoch"),
     ]
 )
+
+# Paper supp. A: alpha is fixed early in training, then learnable. The number of
+# frozen epochs is not stated; 3 matches the 3-epoch stage-1 checkpoint
+# (pretrain/epoch_3_2.pth, alpha all zeros) shipped with the weights.
+custom_hooks = [dict(type="AlphaFreezeHook", unfreeze_epoch=3)]

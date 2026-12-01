@@ -150,8 +150,13 @@ class CLRerHead(nn.Module):
         register_buffer('posterior_log_variance_clipped', torch.log(posterior_variance.clamp(min=1e-20)))
         register_buffer('posterior_mean_coef1', betas * torch.sqrt(alphas_cumprod_prev) / (1. - alphas_cumprod))
         register_buffer('posterior_mean_coef2', (1. - alphas_cumprod_prev) * torch.sqrt(alphas) / (1. - alphas_cumprod))
-        a = torch.zeros(10).to(torch.float32)
-        self.learned_alpha = nn.Parameter(a)
+        # T = 10 sampling steps; step k uses head timestep k * step_interval (0..99).
+        self.num_steps = 10
+        self.step_interval = 11
+        # Learnable alpha schedule (paper Sec. 3.2). The paper keeps it fixed in the
+        # early stage of training; AlphaFreezeHook toggles freeze_alpha.
+        self.learned_alpha = nn.Parameter(torch.zeros(self.num_steps, dtype=torch.float32))
+        self.freeze_alpha = False
 
         self.register_buffer(
             name="sample_x_indices",
@@ -196,26 +201,43 @@ class CLRerHead(nn.Module):
             )
         self.init_weights()
 
+    def _alpha_logits(self):
+        return self.learned_alpha.detach() if self.freeze_alpha else self.learned_alpha
+
     def q_sample(self, predefined_lanes, t, target):
-        alpha = F.softmax(self.learned_alpha, dim=0)
+        """Lane degradation D_alpha (paper Eq. 6): blend target toward the anchors.
+
+        The anchor weight cumsum(softmax(alpha))[k] equals 1 - alpha_t of the paper,
+        so k = T - 1 returns the anchors themselves.
+        """
+        alpha = F.softmax(self._alpha_logits(), dim=0)
         cumalpha = torch.cumsum(alpha, dim=0)
-        sqrt_alphas_cumprod_t = extract(cumalpha, torch.div(t, 11, rounding_mode='trunc'), predefined_lanes.shape)
-        return  (1-sqrt_alphas_cumprod_t) * target + sqrt_alphas_cumprod_t * predefined_lanes
-        # sqrt_alphas_cumprod_t = extract(self.sqrt_alphas_cumprod, t, predefined_lanes.shape)
-        # return  sqrt_alphas_cumprod_t * target + (1-sqrt_alphas_cumprod_t) * predefined_lanes
+        step = torch.div(t, self.step_interval, rounding_mode="trunc")
+        anchor_weight = extract(cumalpha, step, predefined_lanes.shape)
+        return (1 - anchor_weight) * target + anchor_weight * predefined_lanes
 
     def inference(self, feats, x_t, img_metas=None):
+        """Paper Alg. 2. test_cfg.sampling selects the anchor update between steps:
+        'direct' (default, this repo's original rule): A <- D(A0_hat, t - dt);
+        'eq4' (paper Eq. 4): A <- A - D(A0_hat, t) + D(A0_hat, t - dt).
+        """
+        sampling = self.test_cfg.get("sampling", "direct")
+        assert sampling in ("direct", "eq4"), f"unknown sampling '{sampling}'"
         preds = []
+        anchors = x_t.clone()
         inputs = x_t.clone()
-        x_t_ = x_t.clone()
-        tau = 11
-        for t_ in reversed(range(0, self.num_timesteps, tau)):
-            t = torch.full((1,), t_, device = self.device, dtype = torch.long)
-            predict = self.forward(feats[t_//tau], inputs, t)[-1]
-            if t>0:
-                inputs = self.q_sample(x_t_, t-tau, predict["anchor_params"])
-            if t_%11==0:
-                preds.append(predict)
+        tau = self.step_interval
+        for t_ in reversed(range(0, self.num_steps * tau, tau)):
+            t = torch.full((1,), t_, device=self.device, dtype=torch.long)
+            predict = self.forward(feats[t_ // tau], inputs, t)[-1]
+            if t_ > 0:
+                next_inputs = self.q_sample(anchors, t - tau, predict["anchor_params"])
+                if sampling == "eq4":
+                    next_inputs = (
+                        inputs - self.q_sample(anchors, t, predict["anchor_params"]) + next_inputs
+                    )
+                inputs = next_inputs
+            preds.append(predict)
         return preds
     
     @property
@@ -392,11 +414,14 @@ class CLRerHead(nn.Module):
         reg_xytl_loss = torch.tensor(0.0).to(device)
         iou_loss = torch.tensor(0.0).to(device)
         
-        alpha = F.softmax(self.learned_alpha, dim=0)
-        cumalpha = torch.cumsum(alpha, dim=0)
-        step_size = F.pad(cumalpha[:-1], (1, 0), value=0.)
-        step_size = cumalpha - step_size
-        step_size = extract(step_size, torch.div(t, 11, rounding_mode='trunc'), out_dict["predictions"][0]["cls_logits"].shape)*10
+        # v_t = alpha_t - alpha_{t-1} weights the regression losses (paper Eq. 9);
+        # x num_steps so that a uniform schedule gives weight 1.
+        alpha = F.softmax(self._alpha_logits(), dim=0)
+        step_size = extract(
+            alpha,
+            torch.div(t, self.step_interval, rounding_mode="trunc"),
+            out_dict["predictions"][0]["cls_logits"].shape,
+        ) * self.num_steps
         for stage in range(self.refine_layers):
             for b, img_meta in enumerate(img_metas):
                 pred_dict = {k: v[b]  for k, v in out_dict["predictions"][stage].items()}
@@ -465,19 +490,28 @@ class CLRerHead(nn.Module):
             loss_dict["loss_seg"] = self.loss_seg(out_dict["seg"], tgt_masks)
         return loss_dict
 
-    def forward_train(self, x_100, x_t, t, img_metas, **kwargs):
-        """Forward function for training mode.
+    def forward_train(self, x_T, x_t, t, img_metas, **kwargs):
+        """Forward function for training mode (paper Alg. 1).
         Args:
-            x (list[Tensor]): Features from backbone.
+            x_T (list[Tensor]): FPN features of the most degraded image I_T.
+            x_t (list[Tensor]): FPN features of the image I_t at the sampled step.
+            t (Tensor): head timesteps (step index * step_interval), shape (B,).
             img_metas (list[dict]): Meta information of each image, e.g.,
                 image size, scaling factor, etc.
         Returns:
             dict[str, Tensor]: A dictionary of loss components.
         """
-        inputs = self.anchor_generator.prior_embeddings.weight.clone().unsqueeze(0).repeat(len(img_metas), 1, 1)
-        # with torch.no_grad():
-        #     pred_x0 = self.forward(x_100, inputs, torch.full((len(img_metas),), self.num_timesteps-1, device=self.device))[-1]
-        #     inputs = self.q_sample(inputs, t, pred_x0["anchor_params"])
+        batch_size = len(img_metas)
+        anchors = self.anchor_generator.prior_embeddings.weight.clone().unsqueeze(0).repeat(batch_size, 1, 1)
+        # line 2: initial estimate A^0_hat <- R(A, T, I_T), no gradient (as in DDP)
+        with torch.no_grad():
+            t_last = torch.full(
+                (batch_size,), (self.num_steps - 1) * self.step_interval,
+                device=self.device, dtype=torch.long,
+            )
+            pred_x0 = self.forward(x_T, anchors, t_last)[-1]["anchor_params"]
+        # line 5: A^t <- D_alpha(A^0_hat, t)
+        inputs = self.q_sample(anchors, t, pred_x0)
         predictions = self(x_t, inputs, t)
         out_dict = {"predictions": predictions}
         if self.loss_seg:
