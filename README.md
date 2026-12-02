@@ -18,7 +18,8 @@ near-duplicate training frames:
 ```sh
 python tools/calculate_frame_diff.py dataset/culane     # -> dataset/culane/list/train_diffs.npz
 ```
-[TuSimple](https://github.com/TuSimple/tusimple-benchmark/issues/3) goes in `dataset/tusimple/`.
+[TuSimple](https://github.com/TuSimple/tusimple-benchmark/issues/3) goes in `dataset/tusimple/`:
+`train_set/` (`clips/`, `label_data_*.json`, `seg_label/`), `test_set/clips/`, `test_label.json`.
 
 ## Weights
 Download the released weights from
@@ -32,17 +33,26 @@ command), `git.diff`, `status`, plus checkpoints or eval results. `GPU` is the `
 ```sh
 GPU=0 tools/launch.sh train configs/CDiffLane/culane/CDiffLane_culane_dla34.py --seed 0
 GPU=0 TAG=thr0.44 tools/launch.sh test configs/CDiffLane/culane/CDiffLane_culane_dla34.py pretrain/cd_lane.pth
+
+GPU=0 tools/launch.sh train configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py --seed 0
+GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py <work_dir>/epoch_70.pth
 ```
 - Training: 1 GPU, 15 epochs, batch 16, AdamW lr 6e-4 cosine to 0 (settings stored in `cd_lane.pth`),
   Alg. 1 of the paper, `learned_alpha` frozen for the first 3 epochs. Saves `epoch_15.pth`.
 - Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75
   (mF1 not computed). Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
+- TuSimple (no released weights): ResNet-34, 70 epochs, batch 24, AdamW 5e-4 cosine (paper supp. A),
+  trained on train+val, evaluated every 10 epochs on the test set with the official Accuracy / FP / FN.
+  F1 = 2(1-FP)(1-FN)/((1-FP)+(1-FN)). Test threshold 0.40 and NMS follow CLRNet (not given in the paper).
 
-## Results (CULane test, `cd_lane.pth`, threshold 0.44)
+## Results (CULane test, threshold 0.44)
 | | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Paper | 81.26 | 65.31 | 93.93 | 80.26 | 72.64 | 84.04 | 55.20 | 90.85 | 74.86 | 893 | 76.60 |
-| Ours | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
+| Released `cd_lane.pth` | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
+| Retrained (this repo, seed 0, epoch 15) | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
 
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
+
+TuSimple (paper Table 2, ResNet-34): F1 97.71, Acc 96.67, FP 1.62, FN 3.01. Not reproduced yet.
