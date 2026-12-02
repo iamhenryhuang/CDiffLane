@@ -5,6 +5,7 @@ https://github.com/aliyun/conditional-lane-detection/blob/master/mmdet/datasets/
 
 
 import shutil
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -65,7 +66,6 @@ class CulaneDataset(CustomDataset):
 
         # build data pipeline
         self.pipeline = Compose(pipeline)
-        self.result_dir = "tmp"
         self.list_path = data_list
         self.test_categories_dir = str(Path(data_root).joinpath("list/test_split/"))
         self.y_step = y_step
@@ -216,6 +216,8 @@ class CulaneDataset(CustomDataset):
                 F1, precision, recall, etc. on the specified IoU thresholds.
 
         """
+        # Unique scratch dir per evaluation, so parallel runs never mix predictions.
+        self.result_dir = tempfile.mkdtemp(prefix="culane_pred_")
         for result in tqdm(results):
             lanes = result["result"]["lanes"]
             dst_path = (
