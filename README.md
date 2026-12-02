@@ -1,65 +1,48 @@
-# When Anchors Meet Cold Diffusion: A Multi-Stage Approach to Lane Detection
+# When Anchors Meet Cold Diffusion: A Multi-Stage Approach to Lane Detection (ICCV 2025)
 
-## Installation
-
-### Create a conda virtual environment and activate it
-```Shell
-conda env create -f CDiffLane.yml
+## Setup
+```sh
+conda env create -f CDiffLane.yml          # ships CUDA 11.8 nvcc + gcc 11 for building extensions
 conda activate CDiffLane
-```
-The environment ships its own CUDA 11.8 `nvcc` and gcc 11 (system gcc 12 / CUDA 12 cannot build against torch cu118).
 
-### Build the NMS extension
-```Shell
-cd libs/models/layers/nms
-rm -rf build dist src/nms.egg-info   # stale artifacts from other Python/torch builds
+cd libs/models/layers/nms                  # build the NMS extension
+rm -rf build dist src/nms.egg-info
 TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;8.9" python setup.py install
 cd -
 ```
-### Data preparation
 
-#### CULane
-Create `dataset` directory.
-
-Download [CULane](https://xingangpan.github.io/projects/CULane.html) and place in `dataset` directory.
-
-
-For CULane, you should have structure like this:
+## Data
+Put [CULane](https://xingangpan.github.io/projects/CULane.html) in `dataset/culane/`
+(`driver_*` folders, `laneseg_label_w16/`, `list/`), then compute frame differences used to skip
+near-duplicate training frames:
+```sh
+python tools/calculate_frame_diff.py dataset/culane     # -> dataset/culane/list/train_diffs.npz
 ```
-dataset/culane/driver_xx_xxframe    # data folders x6
-dataset/culane/laneseg_label_w16    # lane segmentation labels
-dataset/culane/list                 # data lists
+[TuSimple](https://github.com/TuSimple/tusimple-benchmark/issues/3) goes in `dataset/tusimple/`.
+
+## Weights
+Download the released weights from
+[Google Drive](https://drive.google.com/drive/folders/155T4sdOf3PbzrS9q2F7ru7eC75l8uDPu?usp=drive_link)
+into `pretrain/` (`cd_lane.pth` is the CULane model).
+
+## Train / Test
+`tools/launch.sh` runs detached (survives closing the terminal) and gives each run its own folder
+`work_dirs/<train|test>_<config>[_<ckpt>][_<TAG>]_<time>/` with `run.log`, `info.txt` (GPU, git commit,
+command), `git.diff`, `status`, plus checkpoints or eval results. `GPU` is the `nvidia-smi` index.
+```sh
+GPU=0 tools/launch.sh train configs/CDiffLane/culane/CDiffLane_culane_dla34.py --seed 0
+GPU=0 TAG=thr0.44 tools/launch.sh test configs/CDiffLane/culane/CDiffLane_culane_dla34.py pretrain/cd_lane.pth
 ```
+- Training: 1 GPU, 15 epochs, batch 16, AdamW lr 6e-4 cosine to 0 (settings stored in `cd_lane.pth`),
+  Alg. 1 of the paper, `learned_alpha` frozen for the first 3 epochs. Saves `epoch_15.pth`.
+- Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75
+  (mF1 not computed). Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
 
-Then compute frame differences, which training uses to skip near-duplicate frames
-(writes `dataset/culane/list/train_diffs.npz`):
-```Shell
-python tools/calculate_frame_diff.py dataset/culane
-```
+## Results (CULane test, `cd_lane.pth`, threshold 0.44)
+| | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Paper | 81.26 | 65.31 | 93.93 | 80.26 | 72.64 | 84.04 | 55.20 | 90.85 | 74.86 | 893 | 76.60 |
+| Ours | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
 
-
-#### Tusimple
-Download [Tusimple](https://github.com/TuSimple/tusimple-benchmark/issues/3) alse place in `dataset` directory.
-
-For Tusimple, you should have structure like this:
-```
-dataset/tusimple/clips # data folders
-dataset/tusimple/lable_data_xxxx.json # label json file x4
-dataset/tusimple/test_tasks_0627.json # test tasks json file
-dataset/tusimple/test_label.json # test label json file
-```
-
-## Model preparation
-Create `pretrain` directory.
-
-We provide our pretrain model at [CDiffLane](https://drive.google.com/drive/folders/155T4sdOf3PbzrS9q2F7ru7eC75l8uDPu?usp=drive_link), download and place in `pretrain` directory
-
-## Getting Started
-### Training
-``` sh
-python tools/train.py configs/CDiffLane/culane/CDiffLane_culane_dla34.py
-```
-### Validation
-``` sh
-python tools/test.py configs/CDiffLane/culane/CDiffLane_culane_dla34.py pretrain/cd_lane.pth
-```
+Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
+crashes testing; it was resized to 1640×590.
