@@ -157,6 +157,7 @@ class ResNetWrapper(nn.Module):
                  fea_stride=8,
                  out_channel=128,
                  in_channels=[64, 128, 256, 512],
+                 max_extra_scale=0.8,
                  cfg=None):
         super(ResNetWrapper, self).__init__()
         self.cfg = cfg
@@ -178,9 +179,11 @@ class ResNetWrapper(nn.Module):
 
         theta1 = torch.tensor([[[1.0, 0.0, 0.0],
                                 [0.0, 1.0, 0.0]]], dtype=torch.float).repeat(10,1,1)
+        # Per-timestep zoom-out factor 1.0 -> 1 + max_extra_scale (paper supp. A: gamma 1 -> 1.8),
+        # same schedule as DLANet. 0 / 9 * i made every step the identity.
         for i in range(10):
-            theta1[i][0][0] += 0/9*i
-            theta1[i][1][1] += 0/9*i
+            theta1[i][0][0] += max_extra_scale / 9 * i
+            theta1[i][1][1] += max_extra_scale / 9 * i
         self.theta1 = nn.Parameter(theta1)
         register_buffer = lambda name, val: self.register_buffer(name, val.to(torch.float32))
         register_buffer('coeffi', torch.tensor([[1.0, 0.0, 0.0],[0.0, 1.0, 0.0]]))
