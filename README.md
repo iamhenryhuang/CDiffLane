@@ -55,4 +55,13 @@ GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
 
-TuSimple (paper Table 2, ResNet-34): F1 97.71, Acc 96.67, FP 1.62, FN 3.01. Not reproduced yet.
+## Results (TuSimple test, ResNet-34, threshold 0.40)
+| | F1 | Acc | FP↓ | FN↓ |
+|---|---|---|---|---|
+| Paper (Table 2) | 97.71 | 96.67 | 1.62 | 3.01 |
+| Retrained (this repo, seed 0, best: epoch 50) | 97.59 | 96.53 | 1.66 | 3.15 |
+| Retrained (this repo, seed 0, last: epoch 70) | 97.47 | 96.61 | 1.87 | 3.19 |
+
+No TuSimple weights were released. As in CLRNet, the test set is the evaluation split during training
+(every 10 epochs), so "best" is selected on test, which is also how the released CULane run was
+monitored (its config validates on `test.txt`). "Last" involves no selection.
