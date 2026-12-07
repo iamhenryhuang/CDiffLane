@@ -34,6 +34,13 @@ def parse_args():
         "fresh optimizer/epoch); default trains from ImageNet-pretrained DLA",
     )
     parser.add_argument(
+        "--init-exclude",
+        nargs="+",
+        default=[],
+        help="state_dict key prefixes NOT taken from --init-from (they keep the "
+        "config's initial values), e.g. backbone.theta1",
+    )
+    parser.add_argument(
         "--no-validate",
         action="store_true",
         help="whether not to evaluate the checkpoint during training",
@@ -202,7 +209,22 @@ def main():
         )
     
     if args.init_from is not None:
-        load_checkpoint(model, args.init_from, map_location="cpu")
+        if args.init_exclude:
+            state = torch.load(args.init_from, map_location="cpu")
+            state = state.get("state_dict", state)
+            dropped = [k for k in state if k.startswith(tuple(args.init_exclude))]
+            if not dropped:
+                raise ValueError(f"--init-exclude {args.init_exclude} matched no keys")
+            for k in dropped:
+                del state[k]
+            missing, unexpected = model.load_state_dict(state, strict=False)
+            if set(missing) != set(dropped) or unexpected:
+                raise RuntimeError(
+                    f"--init-from mismatch: missing {missing}, unexpected {unexpected}"
+                )
+            logger.info(f"init from {args.init_from}, kept config values for {dropped}")
+        else:
+            load_checkpoint(model, args.init_from, map_location="cpu")
     cfg.device = get_device()
 
     # add an attribute for visualization convenience
