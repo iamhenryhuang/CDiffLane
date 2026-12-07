@@ -182,10 +182,11 @@ def eval_predictions(
     anno_dir,
     list_path,
     categories_dir,
-    iou_thresholds=[0.5, 0.75],
+    iou_thresholds=tuple(round(0.5 + 0.05 * i, 2) for i in range(10)),
     width=30,
     sequential=False,
     logger=None,
+    detail_thresholds=(0.5, 0.75),
 ):
     """
     Evaluate predictions on CULane dataset.
@@ -194,10 +195,13 @@ def eval_predictions(
         anno_dir (str): Directory where the test labels are stored.
         list_path (str): Test set data list path.
         categories_dir (str): Dataset's category list directory.
-        iou_thresholds (list): IoU threshold list for TP counting.
+        iou_thresholds (list): IoU threshold list for TP counting. Default 0.50:0.05:0.95,
+            whose mean F1 over all test images is the mF1 reported in the paper.
         width (int): Lane drawing width to calculate IoU.
         sequential (bool): Evaluate image-level results sequentially.
         logger (logging.Logger): Print to the mmcv log if not None.
+        detail_thresholds (tuple): IoU thresholds whose per-category results are logged;
+            other thresholds log only the overall line.
     Returns:
         result_dict (dict): Evaluation result dict containing
             F1, precision, recall, etc. on the specified IoU thresholds.
@@ -244,7 +248,8 @@ def eval_predictions(
     result_dict = {}
     for k, iou_thr in enumerate(iou_thresholds):
         print_log(f"Evaluation results for IoU threshold = {iou_thr}", logger=logger)
-        for i in range(len(categories) + 1):
+        n_cats = len(categories) + 1 if iou_thr in detail_thresholds else 1
+        for i in range(n_cats):
             category = categories if i == 0 else [categories[i - 1]]
             n_gt_list = [r['n_gt'] for r in results if r['cat'] in category]
             n_category = len([r for r in results if r['cat'] in category])
@@ -283,4 +288,12 @@ def eval_predictions(
                 logger=logger,
             )
 
+    f1s = [result_dict[f"F1_{thr}"] for thr in iou_thresholds if f"F1_{thr}" in result_dict]
+    if len(f1s) == len(iou_thresholds) and len(iou_thresholds) > 1:
+        result_dict["mF1"] = float(np.mean(f1s))
+        print_log(
+            f"mF1 (mean F1 over IoU {iou_thresholds[0]}..{iou_thresholds[-1]}): "
+            f"{result_dict['mF1']:.4f}",
+            logger=logger,
+        )
     return result_dict
