@@ -39,18 +39,18 @@ GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py
 ```
 - Training: 1 GPU, 15 epochs, batch 16, AdamW lr 6e-4 cosine to 0 (settings stored in `cd_lane.pth`),
   Alg. 1 of the paper, `learned_alpha` frozen for the first 3 epochs. Saves `epoch_15.pth`.
-- Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75
-  (mF1 not computed). Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
+- Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75 and
+  mF1 (mean F1 over IoU 0.50:0.05:0.95). Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
 - TuSimple (no released weights): ResNet-34, 70 epochs, batch 24, AdamW 5e-4 cosine (paper supp. A),
   trained on train+val, evaluated every 10 epochs on the test set with the official Accuracy / FP / FN.
   F1 = 2(1-FP)(1-FN)/((1-FP)+(1-FN)). Test threshold 0.40 and NMS follow CLRNet (not given in the paper).
 
 ## Results (CULane test, threshold 0.44)
-| | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Paper | 81.26 | 65.31 | 93.93 | 80.26 | 72.64 | 84.04 | 55.20 | 90.85 | 74.86 | 893 | 76.60 |
-| Released `cd_lane.pth` | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
-| Retrained (this repo, seed 0, epoch 15) | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
+| | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Paper | 58.06 | 81.26 | 65.31 | 93.93 | 80.26 | 72.64 | 84.04 | 55.20 | 90.85 | 74.86 | 893 | 76.60 |
+| Released `cd_lane.pth` | 58.07 | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
+| Retrained (this repo, seed 0, epoch 15) | 57.89 | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
 
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
@@ -59,9 +59,18 @@ crashes testing; it was resized to 1640×590.
 | | F1 | Acc | FP↓ | FN↓ |
 |---|---|---|---|---|
 | Paper (Table 2) | 97.71 | 96.67 | 1.62 | 3.01 |
-| Retrained (this repo, seed 0, best: epoch 50) | 97.59 | 96.53 | 1.66 | 3.15 |
-| Retrained (this repo, seed 0, last: epoch 70) | 97.47 | 96.61 | 1.87 | 3.19 |
+| Retrained, seed 0, last (epoch 70) | 97.47 | 96.61 | 1.87 | 3.19 |
+| Retrained, seed 1, last (epoch 70) | 97.62 | 96.55 | 1.60 | 3.15 |
+| Retrained, seed 2, last (epoch 70) | 97.59 | 96.74 | 2.04 | 2.77 |
+| **Retrained, mean of 3 seeds, last** | **97.56** | 96.63 | 1.84 | 3.04 |
+| Retrained, seed 0, best (epoch 50) | 97.59 | 96.53 | 1.66 | 3.15 |
+| Retrained, seed 1, best (epoch 70) | 97.62 | 96.55 | 1.60 | 3.15 |
+| Retrained, seed 2, best (epoch 60) | 97.60 | 96.76 | 2.14 | 2.65 |
+| **Retrained, mean of 3 seeds, best** | **97.60** | 96.61 | 1.80 | 2.98 |
 
 No TuSimple weights were released. As in CLRNet, the test set is the evaluation split during training
 (every 10 epochs), so "best" is selected on test, which is also how the released CULane run was
 monitored (its config validates on `test.txt`). "Last" involves no selection.
+
+Test threshold barely matters (seed 0, epoch 70): F1 97.46 / **97.47** / 97.43 / 97.40 / 97.34 at
+0.36 / **0.40** / 0.44 / 0.48 / 0.52; higher thresholds trade FN for FP.
