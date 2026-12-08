@@ -68,6 +68,20 @@ python tools/speed_test.py $CFG pretrain/cd_lane.pth --filename <image.jpg> --cf
 ```
 `run.log` prints the steps used, e.g. `test steps [9, 0], image degradation on`.
 
+Results with the released `cd_lane.pth` on CULane test (threshold 0.44). FPS: `tools/speed_test.py`,
+one image, batch 1, TITAN RTX, post-processing included, on a shared server (compare rows, not papers).
+
+| Steps visited | Image degradation | mF1 | F1@50 | F1@75 | Cross↓ | FPS |
+|---|---|---|---|---|---|---|
+| K=10 [9 … 0] (default) | on | 58.07 | 81.26 | 65.30 | 893 | 5.4 |
+| K=5 [9, 7, 5, 2, 0] | on | 58.08 | 81.27 | 65.31 | 890 | 10.5 |
+| K=2 [9, 0] | on | 58.09 | 81.25 | 65.33 | 881 | 27.3 |
+| K=1 [9] | on | 57.08 | 80.71 | 64.06 | 995 | 56.1 |
+| K=10 [9 … 0] | off | 58.07 | 81.26 | 65.31 | 896 | 6.9 |
+
+Two steps match ten at about 5× the speed; one step (anchors only) loses 1.0 mF1. Turning the image
+degradation off at test time changes nothing; most of the time per step is the head (~14 ms vs ~5 ms backbone).
+
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
