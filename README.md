@@ -52,13 +52,18 @@ Two `test_cfg` options change inference only (same checkpoint, no retraining):
   (D(Â⁰, t) has a closed form) and only the visited steps run the backbone, so FPS rises with fewer steps.
 - `image_degradation=False` (default True): every step gets the sharp image (step-0 zoom), removing the
   resolution schedule at test time. Unlike the paper's "Cold + None" row (Table 3), the model is not retrained.
+  The backbone then runs once and its features are reused for every step.
+
+`launch.sh` detaches, so the three `K` runs below share the GPU at the same time:
 ```sh
 CFG=configs/CDiffLane/culane/CDiffLane_culane_dla34.py
-for K in 1 2 5; do   # launch.sh detaches, so these three runs share the GPU at the same time
+for K in 1 2 5; do
   GPU=0 TAG=K$K tools/launch.sh test $CFG pretrain/cd_lane.pth --cfg-options model.test_cfg.num_steps_test=$K
 done
 GPU=0 TAG=nodegrade tools/launch.sh test $CFG pretrain/cd_lane.pth --cfg-options model.test_cfg.image_degradation=False
-# FPS (run on an idle GPU; any CULane test image)
+```
+FPS (run on an idle GPU; `--filename` is any CULane test image):
+```sh
 python tools/speed_test.py $CFG pretrain/cd_lane.pth --filename <image.jpg> --cfg-options model.test_cfg.num_steps_test=1
 ```
 `run.log` prints the steps used, e.g. `test steps [9, 0], image degradation on`.
