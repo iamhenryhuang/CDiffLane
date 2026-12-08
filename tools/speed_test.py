@@ -3,6 +3,7 @@ Adapted from:
 https://github.com/aliyun/conditional-lane-detection/blob/master/tools/condlanenet/speed_test.py
 """
 import argparse
+import sys
 
 import cv2
 import mmcv
@@ -12,6 +13,8 @@ from mmcv import Config
 from mmcv import DictAction
 from mmcv.runner import load_checkpoint
 from mmdet.models import build_detector
+
+sys.path.append("./")  # config custom_imports load libs.* (same as tools/test.py)
 
 torch.backends.cudnn.benchmark = True
 torch.backends.cudnn.deterministic = True
