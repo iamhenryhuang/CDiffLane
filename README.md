@@ -51,6 +51,11 @@ GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py
 | Paper | 58.06 | 81.26 | 65.31 | 93.93 | 80.26 | 72.64 | 84.04 | 55.20 | 90.85 | 74.86 | 893 | 76.60 |
 | Released `cd_lane.pth` | 58.07 | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
 | Retrained (this repo, seed 0, epoch 15) | 57.89 | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
+| Retrained from `epoch_3_2.pth` (seed 0, epoch 15) | 57.97 | 80.89 | 65.12 | 93.96 | 79.70 | 73.36 | 82.98 | 54.01 | 90.17 | 74.91 | 910 | 76.09 |
+
+The last row initializes from the released `pretrain/epoch_3_2.pth` (a stage-1 checkpoint; the
+`epoch_3.pth` the original training code loads was never released) with `theta1` kept at the
+1.0→1.8 schedule (`--init-exclude backbone.theta1`); it does not close the gap.
 
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
