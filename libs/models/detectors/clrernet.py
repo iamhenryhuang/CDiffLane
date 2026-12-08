@@ -69,7 +69,8 @@ class CLRerNet(SingleStageDetector):
 
         # Features only for the steps actually visited (test_cfg.num_steps_test).
         # test_cfg.image_degradation=False feeds the sharp image (step 0 zoom) to every
-        # step, removing the resolution schedule at test time only.
+        # step, removing the resolution schedule at test time only; those features are
+        # identical for all steps, so the backbone runs once and they are reused.
         steps = self.bbox_head.test_step_indices()
         degrade = self.bbox_head.test_cfg.get("image_degradation", True)
         if not getattr(self, "_logged_test_steps", False):
@@ -77,15 +78,17 @@ class CLRerNet(SingleStageDetector):
                 f"test steps {steps}, image degradation {'on' if degrade else 'off'}"
             )
             self._logged_test_steps = True
-        feat_list = []
-        for step in steps:
+
+        def features(step):
             t = torch.full(
-                (len(img_metas),), step if degrade else 0,
-                device=self.bbox_head.device, dtype=torch.long,
+                (len(img_metas),), step, device=self.bbox_head.device, dtype=torch.long
             )
-            x_t = self.backbone(img.detach(), t)
-            x_t = self.neck(x_t)
-            feat_list.append(x_t)
+            return self.neck(self.backbone(img.detach(), t))
+
+        if degrade:
+            feat_list = [features(step) for step in steps]
+        else:
+            feat_list = [features(0)] * len(steps)
         # simple_test returns one result per sampling step; the final step is the prediction.
         output = self.bbox_head.simple_test(feat_list)
         result_dict = {
