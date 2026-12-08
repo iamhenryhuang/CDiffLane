@@ -45,6 +45,24 @@ GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py
   trained on train+val, evaluated every 10 epochs on the test set with the official Accuracy / FP / FN.
   F1 = 2(1-FP)(1-FN)/((1-FP)+(1-FN)). Test threshold 0.40 and NMS follow CLRNet (not given in the paper).
 
+## Test-time ablations
+Two `test_cfg` options change inference only (same checkpoint, no retraining):
+- `num_steps_test=K` (1..10, default 10): visit K of the 10 steps, evenly spaced from the most
+  degraded one: K=1 → [9], K=2 → [9, 0], K=5 → [9, 7, 5, 2, 0]. Lanes jump over skipped steps
+  (D(Â⁰, t) has a closed form) and only the visited steps run the backbone, so FPS rises with fewer steps.
+- `image_degradation=False` (default True): every step gets the sharp image (step-0 zoom), removing the
+  resolution schedule at test time. Unlike the paper's "Cold + None" row (Table 3), the model is not retrained.
+```sh
+CFG=configs/CDiffLane/culane/CDiffLane_culane_dla34.py
+for K in 1 2 5; do   # launch.sh detaches, so these three runs share the GPU at the same time
+  GPU=0 TAG=K$K tools/launch.sh test $CFG pretrain/cd_lane.pth --cfg-options model.test_cfg.num_steps_test=$K
+done
+GPU=0 TAG=nodegrade tools/launch.sh test $CFG pretrain/cd_lane.pth --cfg-options model.test_cfg.image_degradation=False
+# FPS (run on an idle GPU; any CULane test image)
+python tools/speed_test.py $CFG pretrain/cd_lane.pth --filename <image.jpg> --cfg-options model.test_cfg.num_steps_test=1
+```
+`run.log` prints the steps used, e.g. `test steps [9, 0], image degradation on`.
+
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

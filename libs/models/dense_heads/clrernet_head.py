@@ -216,22 +216,47 @@ class CLRerHead(nn.Module):
         anchor_weight = extract(cumalpha, step, predefined_lanes.shape)
         return (1 - anchor_weight) * target + anchor_weight * predefined_lanes
 
+    def test_step_indices(self):
+        """Step indices (num_steps - 1 = most degraded ... 0) visited at test time.
+
+        test_cfg.num_steps_test = K (default: all num_steps steps) picks K steps evenly
+        spaced from num_steps - 1 down to 0, e.g. for num_steps = 10:
+        K=1 -> [9], K=2 -> [9, 0], K=5 -> [9, 7, 5, 2, 0], K=10 -> [9, 8, ..., 0].
+        Step num_steps - 1 always comes first because its lane input is the anchors.
+        """
+        k = int(self.test_cfg.get("num_steps_test", self.num_steps))
+        assert 1 <= k <= self.num_steps, (
+            f"num_steps_test must be in [1, {self.num_steps}], got {k}"
+        )
+        last = self.num_steps - 1
+        if k == 1:
+            return [last]
+        return [int(math.floor(last - i * last / (k - 1) + 0.5)) for i in range(k)]
+
     def inference(self, feats, x_t, img_metas=None):
         """Paper Alg. 2. test_cfg.sampling selects the anchor update between steps:
-        'direct' (default, this repo's original rule): A <- D(A0_hat, t - dt);
-        'eq4' (paper Eq. 4): A <- A - D(A0_hat, t) + D(A0_hat, t - dt).
+        'direct' (default, this repo's original rule): A <- D(A0_hat, t_next);
+        'eq4' (paper Eq. 4): A <- A - D(A0_hat, t) + D(A0_hat, t_next).
+
+        feats[i] holds the features for the i-th entry of test_step_indices(); with
+        fewer steps, t_next jumps over the skipped steps (D has a closed form in t).
         """
         sampling = self.test_cfg.get("sampling", "direct")
         assert sampling in ("direct", "eq4"), f"unknown sampling '{sampling}'"
+        steps = self.test_step_indices()
+        assert len(feats) == len(steps), (
+            f"got features for {len(feats)} steps, expected {len(steps)} ({steps})"
+        )
         preds = []
         anchors = x_t.clone()
         inputs = x_t.clone()
         tau = self.step_interval
-        for t_ in reversed(range(0, self.num_steps * tau, tau)):
-            t = torch.full((1,), t_, device=self.device, dtype=torch.long)
-            predict = self.forward(feats[t_ // tau], inputs, t)[-1]
-            if t_ > 0:
-                next_inputs = self.q_sample(anchors, t - tau, predict["anchor_params"])
+        for i, step in enumerate(steps):
+            t = torch.full((1,), step * tau, device=self.device, dtype=torch.long)
+            predict = self.forward(feats[i], inputs, t)[-1]
+            if i < len(steps) - 1:
+                t_next = torch.full_like(t, steps[i + 1] * tau)
+                next_inputs = self.q_sample(anchors, t_next, predict["anchor_params"])
                 if sampling == "eq4":
                     next_inputs = (
                         inputs - self.q_sample(anchors, t, predict["anchor_params"]) + next_inputs

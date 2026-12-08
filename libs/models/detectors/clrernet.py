@@ -1,5 +1,6 @@
 from mmdet.models.builder import DETECTORS
 from mmdet.models.detectors.single_stage import SingleStageDetector
+from mmdet.utils import get_root_logger
 import torch.nn.functional as F
 import torch
 @DETECTORS.register_module()
@@ -66,10 +67,22 @@ class CLRerNet(SingleStageDetector):
         ), "Only single-image test is supported."
         img_metas[0]["batch_input_shape"] = tuple(img.size()[-2:])
 
-        feat_list =  []
-        tau = 1
-        for i in range(0, 10, tau):
-            t = torch.full((len(img_metas),), i, device=self.bbox_head.device, dtype = torch.long)
+        # Features only for the steps actually visited (test_cfg.num_steps_test).
+        # test_cfg.image_degradation=False feeds the sharp image (step 0 zoom) to every
+        # step, removing the resolution schedule at test time only.
+        steps = self.bbox_head.test_step_indices()
+        degrade = self.bbox_head.test_cfg.get("image_degradation", True)
+        if not getattr(self, "_logged_test_steps", False):
+            get_root_logger().info(
+                f"test steps {steps}, image degradation {'on' if degrade else 'off'}"
+            )
+            self._logged_test_steps = True
+        feat_list = []
+        for step in steps:
+            t = torch.full(
+                (len(img_metas),), step if degrade else 0,
+                device=self.bbox_head.device, dtype=torch.long,
+            )
             x_t = self.backbone(img.detach(), t)
             x_t = self.neck(x_t)
             feat_list.append(x_t)
