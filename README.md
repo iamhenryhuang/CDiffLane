@@ -83,6 +83,8 @@ one image, batch 1, TITAN RTX, post-processing included, on a shared server (com
 | K=10 [9 … 0] (default) | on | 58.07 | 81.26 | 65.30 | 893 | 5.4 |
 | K=5 [9, 7, 5, 2, 0] | on | 58.08 | 81.27 | 65.31 | 890 | 10.5 |
 | K=2 [9, 0] | on | 58.09 | 81.25 | 65.33 | 881 | 27.3 |
+| K=2 [9, 0] | off | 58.09 | 81.24 | 65.34 | 892 | 31.9 |
+| `test_steps` [9, 4] | on | 57.81 | 81.20 | 64.99 | 962 | – |
 | K=1 [9] | on | 57.08 | 80.71 | 64.06 | 995 | 56.1 |
 | K=1 [9] | off | 57.69 | 81.32 | 64.64 | 1001 | 55.1 |
 | K=10 [9 … 0] | off | 58.07 | 81.26 | 65.31 | 896 | 6.9 |
@@ -92,6 +94,18 @@ degradation off at test time changes nothing with 10 steps; most of the time per
 ~5 ms backbone). With one step it recovers ~0.6 of that 1.0 mF1 (the single step otherwise sees the 1.8×
 degraded image); the remaining ~0.4 is what the refinement steps add, mostly localization (F1@75) and fewer
 false positives (Cross). For reference, GSENet DLA-34 (paper Table 1): mF1 56.45, F1@50 81.13, F1@75 64.08.
+Two steps without image degradation keep the accuracy and reach 31.9 FPS. The last step has to be step 0:
+stopping at step 4 ([9, 4]) loses 0.28 mF1 and adds ~80 Cross false positives.
+
+Anchor update rule (`sampling`), image degradation on:
+
+| Steps visited | `direct` (default) mF1 / F1@50 / F1@75 / Cross | `eq4` (paper Eq. 4) mF1 / F1@50 / F1@75 / Cross |
+|---|---|---|
+| K=10 | 58.07 / 81.26 / 65.30 / 893 | 58.09 / 81.27 / 65.32 / 890 |
+| K=2 | 58.09 / 81.25 / 65.33 / 881 | 58.09 / 81.25 / 65.33 / 881 |
+
+The two rules are equivalent in practice. With K=2 they are identical by construction: the first step's input is
+the anchors themselves (D(Â⁰, 9) = A), so `eq4` reduces to `direct`; they can differ only from the second step on.
 
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
