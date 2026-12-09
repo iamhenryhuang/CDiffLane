@@ -223,7 +223,17 @@ class CLRerHead(nn.Module):
         spaced from num_steps - 1 down to 0, e.g. for num_steps = 10:
         K=1 -> [9], K=2 -> [9, 0], K=5 -> [9, 7, 5, 2, 0], K=10 -> [9, 8, ..., 0].
         Step num_steps - 1 always comes first because its lane input is the anchors.
+
+        test_cfg.test_steps = [9, 4] (explicit list) overrides num_steps_test; it must
+        start at num_steps - 1 and strictly decrease.
         """
+        explicit = self.test_cfg.get("test_steps", None)
+        if explicit is not None:
+            steps = [int(s) for s in explicit]
+            assert steps[0] == self.num_steps - 1 and all(
+                a > b >= 0 for a, b in zip(steps, steps[1:])
+            ), f"test_steps must start at {self.num_steps - 1} and strictly decrease, got {steps}"
+            return steps
         k = int(self.test_cfg.get("num_steps_test", self.num_steps))
         assert 1 <= k <= self.num_steps, (
             f"num_steps_test must be in [1, {self.num_steps}], got {k}"

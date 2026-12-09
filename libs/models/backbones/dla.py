@@ -463,6 +463,7 @@ class DLANet(nn.Module):
         levels=[1, 1, 1, 2, 2, 1],
         in_channels=[16, 32, 64, 128, 256, 512],
         cfg=None,
+        max_extra_scale=0.8,
     ):
         super(DLANet, self).__init__()
         self.cfg = cfg
@@ -473,9 +474,9 @@ class DLANet(nn.Module):
         )
         theta1 = torch.tensor([[[1.0, 0.0, 0.0],
                                 [0.0, 1.0, 0.0]]], dtype=torch.float).repeat(10, 1, 1)
-        # Per-timestep zoom-out factor 1.0 -> 1.8 (resolution degradation). The released
-        # cd_lane.pth has exactly these values; 0 / 9 * i made every step the identity.
-        max_extra_scale = 0.8
+        # Per-timestep zoom-out factor 1.0 -> 1 + max_extra_scale (resolution degradation).
+        # The released cd_lane.pth has exactly 1.0 -> 1.8 (max_extra_scale=0.8); 0 makes every
+        # step the identity, i.e. no image degradation (paper Table 3, "Cold + None").
         for i in range(10):
             theta1[i][0][0] += max_extra_scale / 9 * i
             theta1[i][1][1] += max_extra_scale / 9 * i
