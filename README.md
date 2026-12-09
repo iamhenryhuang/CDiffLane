@@ -46,13 +46,20 @@ GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py
   F1 = 2(1-FP)(1-FN)/((1-FP)+(1-FN)). Test threshold 0.40 and NMS follow CLRNet (not given in the paper).
 
 ## Test-time ablations
-Two `test_cfg` options change inference only (same checkpoint, no retraining):
+These `test_cfg` options change inference only (same checkpoint, no retraining):
 - `num_steps_test=K` (1..10, default 10): visit K of the 10 steps, evenly spaced from the most
   degraded one: K=1 → [9], K=2 → [9, 0], K=5 → [9, 7, 5, 2, 0]. Lanes jump over skipped steps
   (D(Â⁰, t) has a closed form) and only the visited steps run the backbone, so FPS rises with fewer steps.
 - `image_degradation=False` (default True): every step gets the sharp image (step-0 zoom), removing the
   resolution schedule at test time. Unlike the paper's "Cold + None" row (Table 3), the model is not retrained.
   The backbone then runs once and its features are reused for every step.
+- `test_steps=[9, 4]` (overrides `num_steps_test`): an explicit list of steps; it must start at 9 and strictly
+  decrease. Pass it as `--cfg-options "model.test_cfg.test_steps=[9,4]"`.
+- `sampling='eq4'` (default `'direct'`): the anchor update between steps. `'direct'` (this repo's rule):
+  A ← D(Â⁰, t_next); `'eq4'` (paper Eq. 4): A ← A − D(Â⁰, t) + D(Â⁰, t_next).
+
+Training ablation: `configs/CDiffLane/culane/CDiffLane_culane_dla34_noimgdeg.py` sets the backbone's
+`max_extra_scale=0`, so every step sees the sharp image in training and testing (paper Table 3, "Cold + None").
 
 `launch.sh` detaches, so the three `K` runs below share the GPU at the same time:
 ```sh
@@ -77,10 +84,14 @@ one image, batch 1, TITAN RTX, post-processing included, on a shared server (com
 | K=5 [9, 7, 5, 2, 0] | on | 58.08 | 81.27 | 65.31 | 890 | 10.5 |
 | K=2 [9, 0] | on | 58.09 | 81.25 | 65.33 | 881 | 27.3 |
 | K=1 [9] | on | 57.08 | 80.71 | 64.06 | 995 | 56.1 |
+| K=1 [9] | off | 57.69 | 81.32 | 64.64 | 1001 | 55.1 |
 | K=10 [9 … 0] | off | 58.07 | 81.26 | 65.31 | 896 | 6.9 |
 
 Two steps match ten at about 5× the speed; one step (anchors only) loses 1.0 mF1. Turning the image
-degradation off at test time changes nothing; most of the time per step is the head (~14 ms vs ~5 ms backbone).
+degradation off at test time changes nothing with 10 steps; most of the time per step is the head (~14 ms vs
+~5 ms backbone). With one step it recovers ~0.6 of that 1.0 mF1 (the single step otherwise sees the 1.8×
+degraded image); the remaining ~0.4 is what the refinement steps add, mostly localization (F1@75) and fewer
+false positives (Cross). For reference, GSENet DLA-34 (paper Table 1): mF1 56.45, F1@50 81.13, F1@75 64.08.
 
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
