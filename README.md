@@ -114,10 +114,16 @@ the anchors themselves (D(Â⁰, 9) = A), so `eq4` reduces to `direct`; they can
 | Released `cd_lane.pth` | 58.07 | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
 | Retrained (this repo, seed 0, epoch 15) | 57.89 | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
 | Retrained from `epoch_3_2.pth` (seed 0, epoch 15) | 57.97 | 80.89 | 65.12 | 93.96 | 79.70 | 73.36 | 82.98 | 54.01 | 90.17 | 74.91 | 910 | 76.09 |
+| Retrained without image degradation (seed 0, epoch 15) | 58.06 | 80.90 | 65.11 | 93.90 | 79.60 | 74.58 | 83.10 | 54.44 | 90.06 | 75.73 | 918 | 76.14 |
 
 The last row initializes from the released `pretrain/epoch_3_2.pth` (a stage-1 checkpoint; the
 `epoch_3.pth` the original training code loads was never released) with `theta1` kept at the
 1.0→1.8 schedule (`--init-exclude backbone.theta1`); it does not close the gap.
+
+"Without image degradation" is paper Table 3 "Cold + None" (`CDiffLane_culane_dla34_noimgdeg.py`). Against the
+same-seed run with degradation it is within seed noise (mF1 +0.17, F1@50 −0.10, F1@75 +0.12). The paper reports
+F1@50 / F1@75 80.88 / 64.56 for this setting vs 81.26 / 65.31 with resolution degradation; our F1@50 matches
+their 80.88, but our run with degradation reaches only 81.00, so the paper's gain is not reproduced (one seed each).
 
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
