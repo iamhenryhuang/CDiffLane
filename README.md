@@ -107,6 +107,39 @@ Anchor update rule (`sampling`), image degradation on:
 The two rules are equivalent in practice. With K=2 they are identical by construction: the first step's input is
 the anchors themselves (D(Â⁰, 9) = A), so `eq4` reduces to `direct`; they can differ only from the second step on.
 
+The same step checks on our retrained checkpoints (seed 0; mF1 / F1@50 / F1@75 / Cross):
+
+| Steps visited | Image degradation | Retrained (with degradation) | Retrained without degradation |
+|---|---|---|---|
+| K=10 (default) | on | 57.89 / 81.00 / 64.99 / 865 | 58.06 / 80.90 / 65.11 / 918 |
+| K=2 | on | 57.95 / 81.03 / 65.08 / 845 | 58.09 / 80.92 / 65.12 / 904 |
+| K=2 | off | 57.93 / 81.05 / 65.05 / 848 | – |
+| K=1 | on | 57.02 / 80.48 / 64.10 / 847 | 57.67 / 81.24 / 64.72 / 993 |
+| K=1 | off | 57.55 / 81.03 / 64.70 / 862 | – |
+
+For the model trained without degradation, "on" and "off" are the same (its schedule is all 1.0).
+
+TuSimple, seed 0, epoch 70 (F1 / Acc / FP / FN):
+
+| Steps visited | Image degradation on | Image degradation off |
+|---|---|---|
+| K=10 (default) | 97.47 / 96.61 / 1.87 / 3.19 | 97.47 / 96.59 / 1.86 / 3.19 |
+| K=2 | 97.48 / 96.66 / 1.85 / 3.18 | 97.49 / 96.66 / 1.84 / 3.17 |
+| K=1 | 97.37 / 96.68 / 1.92 / 3.33 | 97.32 / 96.72 / 2.04 / 3.30 |
+
+The `cd_lane.pth` findings hold on every checkpoint and on TuSimple: two steps match ten, and test-time
+image degradation does not matter. The refinement steps add a consistent 0.34–0.39 mF1 on CULane
+(K=1 without degradation vs K=10), about 0.1 F1 on TuSimple. The model trained without degradation loses
+the least at K=1, because its single step never sees a degraded image.
+
+Per category (`cd_lane.pth`), the K=1 drop is mostly shadow (−1.2 F1@50), night (−0.6) and crowd (−0.6);
+turning degradation off at K=1 recovers these.
+
+Learned step weights: softmax(`learned_alpha`) of `cd_lane.pth` falls steadily from 0.14 (first entry) to
+0.055 (last). In all five of our CULane retrains it stays near uniform (0.08–0.12), with only the first entry
+higher (0.13–0.145). On TuSimple it is near uniform (~0.11). The released schedule is not reproduced by
+retraining, yet accuracy is within ~0.2 mF1.
+
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -114,16 +147,26 @@ the anchors themselves (D(Â⁰, 9) = A), so `eq4` reduces to `direct`; they can
 | Released `cd_lane.pth` | 58.07 | 81.26 | 65.30 | 93.93 | 80.26 | 72.64 | 84.03 | 55.19 | 90.81 | 74.86 | 893 | 76.59 |
 | Retrained (this repo, seed 0, epoch 15) | 57.89 | 81.00 | 64.99 | 93.93 | 79.84 | 73.85 | 83.31 | 53.97 | 90.24 | 74.20 | 865 | 76.46 |
 | Retrained from `epoch_3_2.pth` (seed 0, epoch 15) | 57.97 | 80.89 | 65.12 | 93.96 | 79.70 | 73.36 | 82.98 | 54.01 | 90.17 | 74.91 | 910 | 76.09 |
+| Retrained (this repo, seed 1, epoch 15) | 57.82 | 81.28 | 64.85 | 93.99 | 80.52 | 75.21 | 83.91 | 55.04 | 90.18 | 75.79 | 966 | 76.50 |
 | Retrained without image degradation (seed 0, epoch 15) | 58.06 | 80.90 | 65.11 | 93.90 | 79.60 | 74.58 | 83.10 | 54.44 | 90.06 | 75.73 | 918 | 76.14 |
+| Retrained without image degradation (seed 1, epoch 15) | 57.73 | 81.02 | 64.76 | 93.94 | 80.09 | 74.48 | 83.59 | 54.71 | 90.64 | 74.82 | 1051 | 76.27 |
 
 The last row initializes from the released `pretrain/epoch_3_2.pth` (a stage-1 checkpoint; the
 `epoch_3.pth` the original training code loads was never released) with `theta1` kept at the
 1.0→1.8 schedule (`--init-exclude backbone.theta1`); it does not close the gap.
 
-"Without image degradation" is paper Table 3 "Cold + None" (`CDiffLane_culane_dla34_noimgdeg.py`). Against the
-same-seed run with degradation it is within seed noise (mF1 +0.17, F1@50 −0.10, F1@75 +0.12). The paper reports
-F1@50 / F1@75 80.88 / 64.56 for this setting vs 81.26 / 65.31 with resolution degradation; our F1@50 matches
-their 80.88, but our run with degradation reaches only 81.00, so the paper's gain is not reproduced (one seed each).
+"Without image degradation" is paper Table 3 "Cold + None" (`CDiffLane_culane_dla34_noimgdeg.py`).
+Mean of seeds 0 and 1:
+
+| | mF1 | F1@50 | F1@75 | Cross↓ |
+|---|---|---|---|---|
+| With image degradation | 57.86 | 81.14 | 64.92 | 916 |
+| Without image degradation | 57.90 | 80.96 | 64.94 | 985 |
+| Difference (without − with) | +0.04 | −0.18 | +0.02 | +69 |
+
+Seed-to-seed spread within one setting is up to 0.33 mF1 and 0.28 F1@50, so the two settings are
+indistinguishable. The paper reports F1@50 / F1@75 80.88 / 64.56 without vs 81.26 / 65.31 with resolution
+degradation; we do not reproduce that gain (at most a small F1@50 effect, and none on F1@75 or mF1).
 
 Our CULane copy had one 682×345 test image (`driver_100_30frame/05250358_0283.MP4/00210.jpg`) that
 crashes testing; it was resized to 1640×590.
