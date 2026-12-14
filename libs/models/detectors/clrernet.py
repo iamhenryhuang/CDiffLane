@@ -1,7 +1,6 @@
 from mmdet.models.builder import DETECTORS
 from mmdet.models.detectors.single_stage import SingleStageDetector
 from mmdet.utils import get_root_logger
-import torch.nn.functional as F
 import torch
 @DETECTORS.register_module()
 class CLRerNet(SingleStageDetector):

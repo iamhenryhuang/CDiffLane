@@ -12,7 +12,6 @@ from mmdet.core import build_assigner, build_prior_generator
 from mmdet.models.builder import HEADS, build_loss
 from nms import nms
 import math
-import random
 from libs.models.dense_heads.seg_decoder import SegDecoder
 from libs.utils.lane_utils import Lane
 def exists(x):

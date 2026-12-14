@@ -107,17 +107,6 @@ def parse_args():
 
 def main():
     args = parse_args()
-    print("config: ", args.config)
-    print("cfg_options: ", args.cfg_options)
-    print("work_dir: ", args.work_dir)
-    print("resume_from: ", args.resume_from)
-    print("gpu_ids: ", args.gpu_ids)
-    print("gpus: ", args.gpus)
-    print("launcher: ", args.launcher)
-    print("seed: ", args.seed)
-    print("deterministic: ", args.deterministic)
-    print("no_validate: ", args.no_validate)
-    
     cfg = Config.fromfile(args.config)
     if args.cfg_options is not None:
         cfg.merge_from_dict(args.cfg_options)
