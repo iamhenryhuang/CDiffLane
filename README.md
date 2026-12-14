@@ -37,6 +37,12 @@ GPU=0 TAG=thr0.44 tools/launch.sh test configs/CDiffLane/culane/CDiffLane_culane
 GPU=0 tools/launch.sh train configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py --seed 0
 GPU=0 tools/launch.sh test  configs/CDiffLane/tusimple/CDiffLane_tusimple_r34.py <work_dir>/epoch_70.pth
 ```
+Other runs in the result tables: other seeds use `--seed 1` (TuSimple also `--seed 2`), and the
+"from `epoch_3_2.pth`" row is
+```sh
+GPU=0 TAG=init_epoch3_2 tools/launch.sh train configs/CDiffLane/culane/CDiffLane_culane_dla34.py --seed 0 --init-from pretrain/epoch_3_2.pth --init-exclude backbone.theta1
+```
+
 - Training: 1 GPU, 15 epochs, batch 16, AdamW lr 6e-4 cosine to 0 (settings stored in `cd_lane.pth`),
   Alg. 1 of the paper, `learned_alpha` frozen for the first 3 epochs. Saves `epoch_15.pth`.
 - Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75 and
@@ -76,7 +82,7 @@ python tools/speed_test.py $CFG pretrain/cd_lane.pth --filename <image.jpg> --cf
 `run.log` prints the steps used, e.g. `test steps [9, 0], image degradation on`.
 
 Results with the released `cd_lane.pth` on CULane test (threshold 0.44). FPS: `tools/speed_test.py`,
-one image, batch 1, TITAN RTX, post-processing included, on a shared server (compare rows, not papers).
+one image (`dataset/culane/driver_100_30frame/05251517_0433.MP4/00000.jpg`), batch 1, TITAN RTX, post-processing included, on a shared server (compare rows, not papers).
 
 | Steps visited | Image degradation | mF1 | F1@50 | F1@75 | Cross↓ | FPS |
 |---|---|---|---|---|---|---|
@@ -139,6 +145,8 @@ Learned step weights: softmax(`learned_alpha`) of `cd_lane.pth` falls steadily f
 0.055 (last). In all five of our CULane retrains it stays near uniform (0.08–0.12), with only the first entry
 higher (0.13–0.145). On TuSimple it is near uniform (~0.11). The released schedule is not reproduced by
 retraining, yet accuracy is within ~0.2 mF1.
+
+All run folders, raw results of every run and their git commits: [EXPERIMENTS.md](EXPERIMENTS.md).
 
 ## Results (CULane test, threshold 0.44)
 | | mF1 | F1@50 | F1@75 | Normal | Crowd | Dazzle | Shadow | No line | Arrow | Curve | Cross↓ | Night |
