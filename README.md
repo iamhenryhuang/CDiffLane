@@ -1,5 +1,19 @@
 # When Anchors Meet Cold Diffusion: A Multi-Stage Approach to Lane Detection (ICCV 2025)
 
+## Repository layout
+| Path | Contents |
+|---|---|
+| `configs/CDiffLane/{culane,tusimple}/` | Model and dataset configs. `CDiffLane_culane_dla34_noimgdeg.py` is the "no image degradation" ablation. |
+| `libs/` | Model code (`models/`: backbones, `dense_heads/clrernet_head.py` with the cold-diffusion head, `detectors/`), datasets and metrics, training hooks (`core/hook/`), NMS extension. |
+| `tools/` | `train.py`, `test.py`, `speed_test.py`, `calculate_frame_diff.py`, and `launch.sh` (detached runs, one folder per run). |
+| `tests/` | Unit tests: `python -m pytest tests`. `tests/test_models/test_forward.py` needs a GPU (the NMS op is CUDA-only). |
+| `pretrain/` | Released weights and their config dumps (`*.pth.config.txt`). Not in git. |
+| `dataset/` | CULane and TuSimple. Not in git. |
+| `work_dirs/` | One folder per train/test/speed run, plus `queues/` (the scripts that ran the experiment batches). Not in git. |
+| `EXPERIMENTS.md` | Which folder every number below comes from, and the raw results of every run. |
+| `paper/` | The ICCV paper and supplementary PDFs. Not in git. |
+| `requirement.txt` | A `conda list` dump from the original authors' environment, for reference only. Use `CDiffLane.yml`. |
+
 ## Setup
 ```sh
 conda env create -f CDiffLane.yml          # ships CUDA 11.8 nvcc + gcc 11 for building extensions
@@ -30,6 +44,8 @@ into `pretrain/` (`cd_lane.pth` is the CULane model).
 `tools/launch.sh` runs detached (survives closing the terminal) and gives each run its own folder
 `work_dirs/<train|test>_<config>[_<ckpt>][_<TAG>]_<time>/` with `run.log`, `info.txt` (GPU, git commit,
 command), `git.diff`, `status`, plus checkpoints or eval results. `GPU` is the `nvidia-smi` index.
+`launch.sh` runs `/home/Henry/miniconda3/envs/CDiffLane/bin/python` by default; on another machine set
+`PY=$(which python)`.
 ```sh
 GPU=0 tools/launch.sh train configs/CDiffLane/culane/CDiffLane_culane_dla34.py --seed 0
 GPU=0 TAG=thr0.44 tools/launch.sh test configs/CDiffLane/culane/CDiffLane_culane_dla34.py pretrain/cd_lane.pth
