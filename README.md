@@ -62,7 +62,8 @@ GPU=0 TAG=init_epoch3_2 tools/launch.sh train configs/CDiffLane/culane/CDiffLane
 - Training: 1 GPU, 15 epochs, batch 16, AdamW lr 6e-4 cosine to 0 (settings stored in `cd_lane.pth`),
   Alg. 1 of the paper, `learned_alpha` frozen for the first 3 epochs. Saves `epoch_15.pth`.
 - Test: `conf_threshold` defaults to **0.44**, which matches the paper. Reports F1 at IoU 0.5 / 0.75 and
-  mF1 (mean F1 over IoU 0.50:0.05:0.95). Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
+  mF1 (mean F1 over IoU 0.50:0.05:0.95). 0.41 (the value in `base_CDiffLane.py`) gives F1@50 / F1@75 / Cross 81.28 / 64.85 / 1015 on `cd_lane.pth`
+  vs 81.26 / 65.30 / 893 at 0.44. Change with `--cfg-options model.test_cfg.conf_threshold=0.41`.
 - TuSimple (no released weights): ResNet-34, 70 epochs, batch 24, AdamW 5e-4 cosine (paper supp. A),
   trained on train+val, evaluated every 10 epochs on the test set with the official Accuracy / FP / FN.
   F1 = 2(1-FP)(1-FN)/((1-FP)+(1-FN)). Test threshold 0.40 and NMS follow CLRNet (not given in the paper).
