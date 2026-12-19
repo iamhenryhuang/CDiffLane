@@ -1,16 +1,16 @@
 # Experiment records
 
-Where every README number comes from, plus the raw results of every run, extracted from each `run.log`.
+Where every number in RESULTS.md comes from, plus the raw results of every run, extracted from each `run.log`.
 Folders are under `work_dirs/` (not in git: logs, configs and weights exist only on the training server).
 `+ diff` in the commit column: the run had uncommitted changes, saved in that folder's `git.diff`.
 
-## README row → folder
+## RESULTS.md row → folder
 
 Each folder has `run.log` (full output, results at the end), `info.txt` (command), `git.diff`, `status`.
 Queue scripts and their logs are in `queues/` (`queues/queue_ablation.log` lists every run with its time and exit code).
 
 ### CULane results table
-| README row | Test folder | Weights |
+| RESULTS.md row | Test folder | Weights |
 |---|---|---|
 | Released `cd_lane.pth` | test_CDiffLane_culane_dla34_cd_lane_thr0.44_mF1_20261205_221127 | pretrain/cd_lane.pth |
 | Retrained seed 0 | test_CDiffLane_culane_dla34_epoch_15_thr0.44_mF1_20261206_003429 | train_CDiffLane_culane_dla34_20261201_232523 |
@@ -43,7 +43,7 @@ Older tests without mF1 (superseded by the rows above): `..._cd_lane_thr0.41_202
 - 3-seed results (every 10 epochs, test set): `run.log` of train_CDiffLane_tusimple_r34_20261203_000408 (seed 0),
   train_CDiffLane_tusimple_r34_seed1_20261205_115749, train_CDiffLane_tusimple_r34_seed2_20261205_170624.
 - Test-time checks (seed 0, epoch 70): test_CDiffLane_tusimple_r34_epoch_70_seed0_{K1,K2,K1_nodegrade,K2_nodegrade,K10_nodegrade}_*
-- Threshold sweep 0.36–0.52 (seed 0, epoch 70, not in README): test_CDiffLane_tusimple_r34_epoch_70_seed0_thr*_*
+- Threshold sweep 0.36–0.52 (seed 0, epoch 70, not in RESULTS.md): test_CDiffLane_tusimple_r34_epoch_70_seed0_thr*_*
 
 ### Removed on 2026-12-14
 - speed_*_20261208_2126xx (5 folders): failed with ImportError before speed_test.py was fixed; no numbers.
@@ -150,7 +150,7 @@ vs 57.82 / 81.28 / 64.85 in the test table). The cause was not investigated; the
 The first run (`..._20261201_232523`) predates mF1, so it has none.
 
 ## Other checks (no run folder)
-- Learned α: softmax(`learned_alpha`) read from `pretrain/cd_lane.pth` and from each retrained `epoch_15.pth` (values in README).
+- Learned α: softmax(`learned_alpha`) read from `pretrain/cd_lane.pth` and from each retrained `epoch_15.pth` (values in RESULTS.md).
 - `image_degradation=False` runs the backbone once. On CPU the reused features were `torch.equal` to the per-step
   features for (K=10, on), (K=2, on) and (K=5, off), so the shortcut does not change the result.
 - Test threshold 0.41 (`..._cd_lane_thr0.41_...`: F1@50 81.28, F1@75 64.85, Cross 1015) vs 0.44 (81.26, 65.30, 893):
